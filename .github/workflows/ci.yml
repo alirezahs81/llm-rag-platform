@@ -10,7 +10,6 @@ on:
 
 env:
   PYTHON_VERSION: "3.11"
-  POETRY_VERSION: "1.7.0"
 
 jobs:
   lint-and-test:
@@ -30,52 +29,39 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
       
-      - name: Install Poetry
-        uses: snok/install-poetry@v1
-        with:
-          version: ${{ env.POETRY_VERSION }}
-          virtualenvs-create: true
-          virtualenvs-in-project: true
-      
-      - name: Load cached dependencies
-        id: cached-poetry-dependencies
-        uses: actions/cache@v4
-        with:
-          path: .venv
-          key: poetry-${{ runner.os }}-${{ hashFiles('poetry.lock') }}
-      
-      - name: Install dependencies
-        if: steps.cached-poetry-dependencies.outputs.cache-hit != 'true'
+      - name: Install CI dependencies
         run: |
-          poetry install --with dev --no-interaction
+          python -m pip install --upgrade pip
+          python -m pip install -e . --no-deps
+          python -m pip install -r requirements-ci.txt
       
       - name: Run Ruff
         run: |
-          poetry run ruff check src/ tests/
+          ruff check src/ tests/
       
       - name: Run Black
         run: |
-          poetry run black --check src/ tests/
+          black --check src/ tests/
       
       - name: Run isort
         run: |
-          poetry run isort --check-only src/ tests/
+          isort --check-only src/ tests/
       
       - name: Run MyPy
         run: |
-          poetry run mypy src/
+          mypy src/
       
       - name: Run Bandit
         run: |
-          poetry run bandit -r src/ -f json -o bandit-report.json || true
+          bandit -r src/ -f json -o bandit-report.json || true
       
       - name: Run Safety
         run: |
-          poetry run safety check --json --output safety-report.json || true
+          safety check --json --output safety-report.json || true
       
       - name: Run Tests
         run: |
-          poetry run pytest tests/ -v --cov=src/llm_rag_platform --cov-report=xml --cov-report=term-missing
+          pytest tests/ -v --cov=src/llm_rag_platform --cov-report=xml --cov-report=term-missing
       
       - name: Upload Coverage
         uses: codecov/codecov-action@v4
@@ -186,19 +172,16 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
       
-      - name: Install Poetry
-        uses: snok/install-poetry@v1
-        with:
-          version: ${{ env.POETRY_VERSION }}
-          virtualenvs-create: true
-          virtualenvs-in-project: true
-      
-      - name: Install dependencies
-        run: poetry install --with dev --no-interaction
+      - name: Install integration dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e . --no-deps
+          python -m pip install -r requirements-ci.txt
+          python -m pip install redis pymilvus qdrant-client
       
       - name: Run integration tests
         run: |
-          poetry run pytest tests/integration -v --tb=short
+          pytest tests/integration -v --tb=short
         env:
           REDIS_URL: redis://localhost:6379/0
           MILVUS_URI: http://localhost:19530
@@ -207,7 +190,7 @@ jobs:
       - name: Run e2e tests
         if: false  # Enable when e2e tests are ready
         run: |
-          poetry run pytest tests/e2e -v --tb=short
+          pytest tests/e2e -v --tb=short
 
   security-scan:
     name: Security Scan
