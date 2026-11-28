@@ -1,0 +1,117 @@
+# Ingestion Pipeline Configuration
+
+ingestion:
+  # Global settings
+  batch_size: 100
+  max_workers: 4
+  continue_on_error: true
+  deduplicate: true
+  deduplication_method: "content_hash"  # content_hash, source_id, embedding
+
+  # Source configurations
+  sources:
+    local:
+      enabled: true
+      path: "${paths.data_raw}"
+      recursive: true
+      extensions: [".pdf", ".docx", ".md", ".txt", ".html", ".htm", ".json", ".csv"]
+      exclude_patterns: [".*", "__pycache__", "*.tmp", "*.bak"]
+    
+    web:
+      enabled: false
+      urls: []
+      max_depth: 2
+      rate_limit: 10  # requests per second
+      timeout: 30
+      user_agent: "LLM-RAG-Platform/0.1.0"
+      respect_robots_txt: true
+    
+    database:
+      enabled: false
+      connections: {}
+      # Example:
+      # postgres:
+      #   host: "localhost"
+      #   port: 5432
+      #   database: "docs"
+      #   table: "documents"
+      #   text_column: "content"
+      #   metadata_columns: ["id", "title", "created_at"]
+    
+    notion:
+      enabled: false
+      token: "${NOTION_TOKEN}"
+      database_ids: []
+    
+    confluence:
+      enabled: false
+      url: "https://your-domain.atlassian.net/wiki"
+      username: "${CONFLUENCE_USER}"
+      api_token: "${CONFLUENCE_TOKEN}"
+      space_keys: []
+
+  # Chunking configuration
+  chunking:
+    strategy: "semantic"  # recursive, semantic, markdown, code, fixed
+    
+    # Recursive chunking
+    recursive:
+      chunk_size: 1000
+      chunk_overlap: 200
+      separators: ["\n\n", "\n", ". ", " ", ""]
+      keep_separator: true
+    
+    # Semantic chunking (uses embeddings)
+    semantic:
+      chunk_size: 1000
+      min_chunk_size: 100
+      max_chunk_size: 2000
+      breakpoint_threshold_type: "percentile"  # percentile, standard_deviation, interquartile
+      breakpoint_threshold_amount: 95
+      embedding_model: "sentence-transformers/all-MiniLM-L6-v2"
+    
+    # Markdown-aware chunking
+    markdown:
+      headers_to_split_on:
+        - ["#", "header_1"]
+        - ["##", "header_2"]
+        - ["###", "header_3"]
+      chunk_size: 1500
+      chunk_overlap: 150
+    
+    # Code-aware chunking
+    code:
+      language: "python"  # python, javascript, java, go, rust, etc.
+      chunk_size: 1500
+      chunk_overlap: 150
+    
+    # Fixed-size chunking
+    fixed:
+      chunk_size: 1000
+      chunk_overlap: 200
+
+  # Metadata enrichment
+  metadata:
+    extract_entities: true
+    entity_types: ["PERSON", "ORG", "DATE", "LOC", "MONEY", "PERCENT"]
+    extract_keywords: true
+    max_keywords: 10
+    language: "en"  # en, fa, multi
+    add_timestamp: true
+    add_source_info: true
+    custom_extractors: []
+
+  # Post-processing
+  post_processing:
+    filter_min_length: 50
+    filter_max_length: 10000
+    remove_duplicates: true
+    similarity_threshold: 0.95
+    normalize_whitespace: true
+    fix_encoding: true
+
+  # Output
+  output:
+    format: "parquet"  # parquet, jsonl, csv
+    partition_by: ["source", "date"]
+    include_embeddings: false  # Set true to embed during ingestion

@@ -1,0 +1,54 @@
+# Serving Dockerfile - optimized for inference
+FROM nvidia/cuda:12.1.1-cudnn8-runtime-ubuntu22.04 AS serve
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1
+
+# System dependencies for serving
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3.11 \
+    python3.11-venv \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN update-alternatives --install /usr/bin/python python /usr/bin/python3.11 1
+RUN update-alternatives --install /usr/bin/pip pip /usr/bin/pip3.11 1
+
+RUN pip install --no-cache-dir --upgrade pip
+
+# Create user
+ARG USER_ID=1000
+ARG GROUP_ID=1000
+RUN groupadd -g ${GROUP_ID} appuser && \
+    useradd -m -u ${USER_ID} -g ${GROUP_ID} -s /bin/bash appuser
+
+WORKDIR /app
+
+# Copy only necessary files
+COPY requirements.txt ./
+COPY src/ ./src/
+COPY config/ ./config/
+
+# Install dependencies
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Install serving-specific dependencies
+RUN pip install --no-cache-dir \
+    vllm==0.3.0 \
+    fastapi==0.104.0 \
+    uvicorn[standard]==0.24.0 \
+    prometheus-client==0.19.0
+
+USER appuser
+
+ENV PYTHONPATH=/app/src
+ENV SERVING_ENGINE=vllm
+ENV VLLM_TENSOR_PARALLEL_SIZE=1
+
+EXPOSE 8000 8001 9090
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD curl -f http://localhost:8000/health || exit 1
+
+CMD ["python", "-m", "llm_rag_platform.cli.main", "serve", "--host", "0.0.0.0", "--port", "8000"]

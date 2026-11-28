@@ -1,0 +1,120 @@
+# Base Configuration for LLM/RAG Platform
+# All paths relative to project root unless absolute
+
+project:
+  name: "llm-rag-platform"
+  version: "0.1.0"
+  description: "Production-grade LLM/RAG Platform"
+  environment: "development"  # development, staging, production
+
+# Logging Configuration
+logging:
+  level: "INFO"  # DEBUG, INFO, WARNING, ERROR
+  format: "json"  # json, console
+  file: "logs/llm_rag_platform.log"
+  max_size: "100MB"
+  backup_count: 10
+  structured: true
+  include_trace_id: true
+
+# Paths
+paths:
+  data_raw: "data/raw"
+  data_processed: "data/processed"
+  data_eval: "data/eval"
+  models_checkpoints: "models/checkpoints"
+  models_adapters: "models/adapters"
+  models_registry: "models/registry"
+  logs: "logs"
+  reports: "reports"
+  cache: "cache"
+  config: "config"
+
+# Device Configuration
+device:
+  type: "auto"  # auto, cpu, cuda, mps
+  gpu_ids: [0]  # Specific GPU IDs to use
+  mixed_precision: true
+  compile_mode: "max-autotune"  # none, reduce-overhead, max-autotune
+
+# Distributed Training
+distributed:
+  backend: "nccl"  # nccl, gloo
+  master_addr: "localhost"
+  master_port: 29500
+  world_size: 1
+
+# Cache Configuration
+cache:
+  enabled: true
+  backend: "redis"  # redis, memory, disk
+  redis_url: "redis://localhost:6379/0"
+  ttl: 86400  # 24 hours
+  max_size: "10GB"
+
+# API Keys (set via environment variables)
+api_keys:
+  openai: "${OPENAI_API_KEY}"
+  anthropic: "${ANTHROPIC_API_KEY}"
+  cohere: "${COHERE_API_KEY}"
+  huggingface: "${HUGGINGFACE_TOKEN}"
+  langsmith: "${LANGSMITH_API_KEY}"
+
+# External Services
+services:
+  mlflow:
+    enabled: true
+    tracking_uri: "http://localhost:5000"
+    experiment_name: "llm-rag-platform"
+    artifact_location: "models/registry"
+  
+  langsmith:
+    enabled: false
+    api_key: "${LANGSMITH_API_KEY}"
+    project: "llm-rag-platform"
+  
+  wandb:
+    enabled: false
+    api_key: "${WANDB_API_KEY}"
+    project: "llm-rag-platform"
+
+# Feature Store Integration (optional)
+feature_store:
+  enabled: false
+  type: "energy-forecasting"  # Custom integration
+  config_path: "../energy-forecasting/configs/base.yaml"
+
+# Security
+security:
+  secret_key: "${SECRET_KEY}"  # Set in production!
+  algorithm: "HS256"
+  access_token_expire_minutes: 30
+  refresh_token_expire_days: 7
+  cors_origins: ["*"]
+  rate_limit: "100/minute"
+
+# Monitoring
+monitoring:
+  prometheus:
+    enabled: true
+    port: 9090
+    metrics_path: "/metrics"
+  
+  grafana:
+    enabled: true
+    port: 3000
+    admin_user: "admin"
+    admin_password: "${GRAFANA_PASSWORD}"
+  
+  alertmanager:
+    enabled: true
+    port: 9093
+    config_path: "monitoring/alertmanager/alertmanager.yml"
+
+# Tracing
+tracing:
+  enabled: true
+  sampler: "traceidratio"
+  ratio: 0.1
+  exporter: "otlp"  # otlp, jaeger, zipkin
+  endpoint: "http://localhost:4317"

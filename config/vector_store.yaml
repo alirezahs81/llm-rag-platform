@@ -1,0 +1,187 @@
+# Vector Store Configuration
+
+vector_store:
+  # Default provider
+  default_provider: "milvus"  # milvus, qdrant, pinecone, hybrid
+  
+  # Provider configurations
+  providers:
+    # Milvus (Distributed, scalable)
+    milvus:
+      enabled: true
+      uri: "${MILVUS_URI}"  # http://localhost:19530
+      token: "${MILVUS_TOKEN}"  # username:password or token
+      db_name: "default"
+      
+      # Connection pool
+      pool_size: 10
+      timeout: 30
+      
+      # Default index parameters
+      default_index:
+        index_type: "HNSW"  # HNSW, IVF_FLAT, IVF_SQ8, IVF_PQ, DISKANN
+        metric_type: "COSINE"  # COSINE, IP, L2
+        params:
+          M: 16
+          efConstruction: 200
+      
+      # Search parameters
+      search_params:
+        ef: 64
+      
+      # Collection defaults
+      collection_defaults:
+        consistency_level: "Strong"  # Strong, Bounded, Session, Eventually
+        shards_num: 2
+        partition_key_field: "source"
+        enable_dynamic_field: true
+    
+    # Qdrant (Rust-based, simpler)
+    qdrant:
+      enabled: true
+      url: "${QDRANT_URL}"  # http://localhost:6333
+      api_key: "${QDRANT_API_KEY}"
+      prefer_grpc: false
+      grpc_port: 6334
+      
+      # Connection
+      timeout: 30
+      https: false
+      
+      # Default index
+      default_index:
+        hnsw_config:
+          m: 16
+          ef_construct: 200
+          full_scan_threshold: 10000
+        quantization_config:
+          scalar:
+            type: "int8"
+            quantile: 0.99
+            always_ram: true
+      
+      # Collection defaults
+      collection_defaults:
+        replication_factor: 1
+        write_consistency_factor: 1
+        on_disk_payload: true
+    
+    # Pinecone (Managed)
+    pinecone:
+      enabled: false
+      api_key: "${PINECONE_API_KEY}"
+      environment: "${PINECONE_ENVIRONMENT}"
+      index_name: "llm-rag-platform"
+      
+      # Index config
+      index_config:
+        dimension: 1024
+        metric: "cosine"
+        spec:
+          serverless:
+            cloud: "aws"
+            region: "us-east-1"
+      
+      # Connection
+      pool_threads: 10
+      timeout: 30
+
+  # Hybrid Search Configuration
+  hybrid:
+    enabled: true
+    providers: ["milvus", "qdrant"]  # Multiple providers for hybrid
+    
+    # Dense vector search
+    dense:
+      weight: 0.7
+      top_k: 50
+    
+    # Sparse/BM25 search
+    sparse:
+      enabled: true
+      weight: 0.3
+      top_k: 50
+      bm25_params:
+        k1: 1.2
+        b: 0.75
+    
+    # Fusion method
+    fusion:
+      method: "rrf"  # rrf, weighted_sum, dbsf
+      rrf_k: 60
+      weights: [0.7, 0.3]  # dense, sparse
+    
+    # Re-ranking
+    rerank:
+      enabled: true
+      model: "cross-encoder/ms-marco-MiniLM-L-6-v2"
+      top_k: 20
+      batch_size: 32
+      threshold: 0.5
+
+  # Collection/Index Management
+  collections:
+    # Default collection template
+    default:
+      name_template: "{project}_{collection}_{date}"
+      description: "Auto-generated collection"
+      metadata_fields:
+        - name: "source"
+          type: "varchar"
+          index: true
+        - name: "timestamp"
+          type: "int64"
+          index: true
+        - name: "document_id"
+          type: "varchar"
+          index: true
+        - name: "chunk_index"
+          type: "int32"
+        - name: "metadata"
+          type: "json"
+    
+    # Pre-defined collections
+    predefined:
+      - name: "knowledge_base"
+        description: "Main knowledge base"
+        dimension: 1024
+        index_type: "HNSW"
+      
+      - name: "code_base"
+        description: "Code repositories"
+        dimension: 1024
+        index_type: "HNSW"
+      
+      - name: "conversations"
+        description: "Chat history"
+        dimension: 1024
+        index_type: "HNSW"
+        ttl_days: 90
+
+  # Multi-tenancy
+  multi_tenancy:
+    enabled: false
+    tenant_field: "tenant_id"
+    default_tenant: "default"
+    isolation_level: "namespace"  # namespace, partition, collection
+
+  # Backup & Recovery
+  backup:
+    enabled: true
+    schedule: "0 2 * * *"  # Daily at 2 AM
+    storage:
+      type: "s3"  # s3, gcs, local
+      bucket: "${BACKUP_BUCKET}"
+      prefix: "vector_store_backups/"
+      credentials: "${BACKUP_CREDENTIALS}"
+    retention_days: 30
+    compression: true
+
+  # Monitoring
+  monitoring:
+    enabled: true
+    metrics_prefix: "vector_store"
+    track_latency: true
+    track_throughput: true
+    track_index_size: true
+    track_query_accuracy: false

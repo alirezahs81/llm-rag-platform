@@ -1,0 +1,356 @@
+# Fine-tuning Configuration
+
+fine_tune:
+  # Default method
+  default_method: "qlora"  # lora, qlora, dora, full, fsdp
+  
+  # Base Model Configuration
+  base_model:
+    # Recommended models for fine-tuning
+    presets:
+      llama-3.1-8b:
+        name: "meta-llama/Llama-3.1-8B-Instruct"
+        tokenizer: "meta-llama/Llama-3.1-8B-Instruct"
+        chat_template: "llama3"
+        max_seq_length: 8192
+        torch_dtype: "bfloat16"
+      
+      llama-3.1-70b:
+        name: "meta-llama/Llama-3.1-70B-Instruct"
+        tokenizer: "meta-llama/Llama-3.1-70B-Instruct"
+        chat_template: "llama3"
+        max_seq_length: 8192
+        torch_dtype: "bfloat16"
+      
+      mistral-7b:
+        name: "mistralai/Mistral-7B-Instruct-v0.3"
+        tokenizer: "mistralai/Mistral-7B-Instruct-v0.3"
+        chat_template: "mistral"
+        max_seq_length: 32768
+        torch_dtype: "bfloat16"
+      
+      mixtral-8x7b:
+        name: "mistralai/Mixtral-8x7B-Instruct-v0.1"
+        tokenizer: "mistralai/Mixtral-8x7B-Instruct-v0.1"
+        chat_template: "mistral"
+        max_seq_length: 32768
+        torch_dtype: "bfloat16"
+      
+      qwen-2.5-7b:
+        name: "Qwen/Qwen2.5-7B-Instruct"
+        tokenizer: "Qwen/Qwen2.5-7B-Instruct"
+        chat_template: "qwen"
+        max_seq_length: 32768
+        torch_dtype: "bfloat16"
+      
+      phi-3.5-mini:
+        name: "microsoft/Phi-3.5-mini-instruct"
+        tokenizer: "microsoft/Phi-3.5-mini-instruct"
+        chat_template: "phi3"
+        max_seq_length: 128000
+        torch_dtype: "bfloat16"
+    
+    # Custom model
+    custom:
+      name: ""
+      tokenizer: ""
+      chat_template: ""
+      max_seq_length: 8192
+      torch_dtype: "bfloat16"
+      trust_remote_code: false
+      revision: "main"
+  
+  # LoRA Configuration
+  lora:
+    enabled: true
+    r: 16  # Rank
+    alpha: 32  # Scaling factor
+    dropout: 0.05
+    target_modules:
+      - "q_proj"
+      - "k_proj"
+      - "v_proj"
+      - "o_proj"
+      - "gate_proj"
+      - "up_proj"
+      - "down_proj"
+    # Alternative target modules for different architectures:
+    # Mistral: ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
+    # Mixtral: ["q_proj", "k_proj", "v_proj", "o_proj", "w1", "w2", "w3"]
+    # Qwen: ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
+    # Phi: ["q_proj", "k_proj", "v_proj", "o_proj", "gate_up_proj", "down_proj"]
+    bias: "none"  # none, all, lora_only
+    task_type: "CAUSAL_LM"
+    init_lora_weights: "gaussian"  # gaussian, loftq, pissa
+    use_rslora: false  # Rank-Stabilized LoRA
+    use_dora: false  # DoRA (Weight-Decomposed Low-Rank Adaptation)
+  
+  # QLoRA Configuration
+  qlora:
+    enabled: true
+    quantization:
+      load_in_4bit: true
+      bnb_4bit_quant_type: "nf4"  # fp4, nf4
+      bnb_4bit_compute_dtype: "bfloat16"
+      bnb_4bit_use_double_quant: true
+      bnb_4bit_quant_storage: "uint8"
+    lora:
+      r: 16
+      alpha: 32
+      dropout: 0.05
+      target_modules:
+        - "q_proj"
+        - "k_proj"
+        - "v_proj"
+        - "o_proj"
+        - "gate_proj"
+        - "up_proj"
+        - "down_proj"
+  
+  # DoRA Configuration
+  dora:
+    enabled: false
+    r: 16
+    alpha: 32
+    dropout: 0.05
+    target_modules:
+      - "q_proj"
+      - "k_proj"
+      - "v_proj"
+      - "o_proj"
+      - "gate_proj"
+      - "up_proj"
+      - "down_proj"
+  
+  # Full Fine-tuning / FSDP
+  full:
+    enabled: false
+    fsdp:
+      enabled: false
+      sharding_strategy: "FULL_SHARD"  # FULL_SHARD, SHARD_GRAD_OP, NO_SHARD
+      cpu_offload: false
+      backward_prefetch: "BACKWARD_PRE"  # BACKWARD_PRE, BACKWARD_POST
+      sync_module_states: true
+      forward_prefetch: false
+      use_orig_params: true
+    deepspeed:
+      enabled: false
+      stage: 3  # 1, 2, 3
+      offload_optimizer: true
+      offload_param: true
+      zero_optimization:
+        stage: 3
+        overlap_comm: true
+        contiguous_gradients: true
+        reduce_bucket_size: 5e8
+        stage3_prefetch_bucket_size: 5e7
+        stage3_param_persistence_threshold: 1e5
+  
+  # Training Configuration
+  training:
+    # Output
+    output_dir: "${paths.models_adapters}/{experiment_name}"
+    run_name: "{base_model}_{method}_{date}"
+    logging_dir: "${paths.logs}/fine_tune"
+    report_to: ["mlflow", "tensorboard"]
+    
+    # Optimization
+    num_train_epochs: 3
+    max_steps: -1
+    per_device_train_batch_size: 4
+    per_device_eval_batch_size: 4
+    gradient_accumulation_steps: 4
+    learning_rate: 2e-4
+    weight_decay: 0.01
+    warmup_ratio: 0.03
+    warmup_steps: 0
+    lr_scheduler_type: "cosine"  # linear, cosine, cosine_with_restarts, polynomial, constant, constant_with_warmup
+    optimizer: "adamw_torch"  # adamw_torch, adamw_8bit, adamw_bnb_8bit, adafactor
+    adam_beta1: 0.9
+    adam_beta2: 0.999
+    adam_epsilon: 1e-8
+    max_grad_norm: 1.0
+    
+    # Precision
+    bf16: true
+    fp16: false
+    tf32: true
+    
+    # Gradient Checkpointing
+    gradient_checkpointing: true
+    gradient_checkpointing_kwargs:
+      use_reentrant: false
+    
+    # Data Loading
+    dataloader_num_workers: 4
+    dataloader_pin_memory: true
+    dataloader_prefetch_factor: 2
+    remove_unused_columns: false
+    
+    # Evaluation
+    evaluation_strategy: "steps"
+    eval_steps: 100
+    eval_accumulation_steps: 1
+    metric_for_best_model: "eval_loss"
+    greater_is_better: false
+    load_best_model_at_end: true
+    
+    # Saving
+    save_strategy: "steps"
+    save_steps: 100
+    save_total_limit: 3
+    save_safetensors: true
+    save_only_model: false
+    
+    # Logging
+    logging_strategy: "steps"
+    logging_steps: 10
+    logging_first_step: true
+    logging_nan_inf_filter: true
+    
+    # Reproducibility
+    seed: 42
+    data_seed: 42
+    deterministic: false
+    
+    # Distributed
+    ddp_find_unused_parameters: false
+    ddp_bucket_cap_mb: 25
+    ddp_broadcast_buffers: false
+    
+    # Advanced
+    resume_from_checkpoint: null
+    ignore_data_skip: false
+    torch_empty_cache_steps: 100
+  
+  # Data Preparation
+  data:
+    # Input formats
+    formats:
+      - "jsonl"  # {"messages": [{"role": "user", "content": "..."}, {"role": "assistant", "content": "..."}]}
+      - "alpaca"  # {"instruction": "...", "input": "...", "output": "..."}
+      - "sharegpt"  # {"conversations": [{"from": "human", "value": "..."}, {"from": "gpt", "value": "..."}]}
+      - "text"  # Plain text
+      - "completion"  # {"prompt": "...", "completion": "..."}
+    
+    # Dataset paths
+    train_file: "${paths.data_processed}/train.jsonl"
+    validation_file: "${paths.data_processed}/val.jsonl"
+    test_file: "${paths.data_processed}/test.jsonl"
+    
+    # Preprocessing
+    max_seq_length: 8192
+    packing: true  # Pack multiple sequences
+    truncation: "right"  # left, right
+    padding: "max_length"  # max_length, longest, do_not_pad
+    
+    # Chat template
+    chat_template: "auto"  # auto, llama3, mistral, qwen, phi3, chatml, custom
+    custom_chat_template: ""
+    
+    # Data augmentation
+    augmentation:
+      enabled: false
+      methods:
+        - "backtranslation"
+        - "paraphrase"
+        - "synthetic_generation"
+      ratio: 0.1
+  
+  # Preference Tuning (DPO/ORPO/KTO)
+  preference:
+    enabled: false
+    method: "dpo"  # dpo, orpo, kto, rpo
+    beta: 0.1
+    label_smoothing: 0.0
+    loss_type: "sigmoid"  # sigmoid, hinge, ipo, kto
+    reference_model_free: false
+    max_length: 2048
+    max_prompt_length: 1024
+    train_on_prompt: false
+  
+  # Unsloth (Fast Fine-tuning)
+  unsloth:
+    enabled: true
+    use_gradient_checkpointing: "unsloth"  # unsloth, true, false
+    fast_inference: true
+    max_seq_length: 8192
+    dtype: "auto"  # auto, float16, bfloat16, float32
+    load_in_4bit: true
+    fixed_logits: false
+  
+  # Experiment Tracking
+  tracking:
+    mlflow:
+      enabled: true
+      experiment: "fine-tuning"
+      log_model: true
+      log_artifacts: true
+      tags:
+        project: "llm-rag-platform"
+        task: "fine-tuning"
+    
+    wandb:
+      enabled: false
+      project: "llm-rag-fine-tune"
+      entity: ""
+      tags: []
+    
+    tensorboard:
+      enabled: true
+      log_dir: "${paths.logs}/fine_tune/tensorboard"
+  
+  # Model Merging
+  merging:
+    enabled: true
+    method: "merge_and_unload"  # merge_and_unload, merge_lora, linear, ties, dare_ties, dare_linear
+    weight: 1.0
+    save_merged: true
+    save_adapter: true
+    output_dir: "${paths.models_checkpoints}/{experiment_name}_merged"
+  
+  # Quantization After Training
+  post_training_quantization:
+    enabled: true
+    methods:
+      - "gptq"  # gptq, awq, ggml, hqq, eetq
+    gptq:
+      bits: 4
+      group_size: 128
+      damp_percent: 0.01
+      desc_act: true
+      sym: true
+      true_sequential: true
+    awq:
+      bits: 4
+      group_size: 128
+      zero_point: true
+      version: "gemm"
+    ggml:
+      quant_type: "q4_k_m"  # q4_k_m, q5_k_m, q8_0, f16, f32
+    output_dir: "${paths.models_checkpoints}/{experiment_name}_quantized"
+  
+  # Evaluation During Training
+  eval_during_training:
+    enabled: true
+    metrics:
+      - "perplexity"
+      - "bleu"
+      - "rouge"
+      - "bertscore"
+    eval_dataset: "${paths.data_eval}/fine_tune_eval.jsonl"
+    generate_samples: 5
+    generation_config:
+      max_new_tokens: 256
+      temperature: 0.7
+      top_p: 0.9
+      do_sample: true
+  
+  # Cost Estimation
+  cost_estimation:
+    enabled: true
+    gpu_type: "A100-80GB"  # A100-80GB, A100-40GB, H100-80GB, H100-40GB, V100-32GB, RTX-3090, RTX-4090
+    gpu_count: 1
+    cloud_provider: "local"  # local, aws, gcp, azure, runpod, lambda, vast
+    estimated_hours: 0  # Auto-calculated
+    currency: "USD"

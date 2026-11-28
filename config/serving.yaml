@@ -1,0 +1,615 @@
+# Serving Configuration
+
+serving:
+  # Engine Configuration
+  engine:
+    type: "vllm"  # vllm, tgi, triton, local, openai
+    
+    # vLLM (High throughput, PagedAttention)
+    vllm:
+      enabled: true
+      model: "${fine_tune.merging.output_dir}"  # Path to merged model or HF model ID
+      tokenizer: "${fine_tune.merging.output_dir}"
+      
+      # Model loading
+      load_format: "auto"  # auto, pt, safetensors, np_cache, dummy
+      dtype: "auto"  # auto, float16, bfloat16, float32
+      kv_cache_dtype: "auto"
+      quantization: null  # awq, gptq, squeezellm, fp8
+      revision: "main"
+      trust_remote_code: false
+      tokenizer_mode: "auto"
+      tokenizer_revision: "main"
+      
+      # Parallelism
+      tensor_parallel_size: 1
+      pipeline_parallel_size: 1
+      distributed_executor_backend: "ray"  # ray, mp
+      max_parallel_loading_workers: 4
+      
+      # Memory
+      gpu_memory_utilization: 0.9
+      swap_space: 4  # GB
+      cpu_offload_gb: 0
+      enforce_eager: false
+      max_seq_len_to_capture: 8192
+      
+      # Scheduling
+      max_num_batched_tokens: 8192
+      max_num_seqs: 256
+      max_paddings: 256
+      enable_chunked_prefill: true
+      chunked_prefill_token_size: 2048
+      
+      # Speculative Decoding
+      speculative_model: null
+      speculative_draft_tensor_parallel_size: 1
+      num_speculative_tokens: 5
+      
+      # LoRA
+      enable_lora: true
+      max_loras: 4
+      max_lora_rank: 64
+      lora_extra_vocab_size: 256
+      
+      # Prometheus Metrics
+      enable_prometheus_metrics: true
+      metrics_port: 8001
+      
+      # Logging
+      log_level: "INFO"
+      log_requests: true
+      log_requests_level: "DEBUG"
+  
+    # Text Generation Inference (TGI)
+    tgi:
+      enabled: false
+      model: "meta-llama/Llama-3.1-8B-Instruct"
+      revision: "main"
+      
+      # Hardware
+      device: "cuda"
+      dtype: "bfloat16"
+      quantization: "bitsandbytes-nf4"  # bitsandbytes-nf4, bitsandbytes-fp4, gptq, awq, eetq
+      
+      # Sharding
+      sharded: false
+      num_shard: 1
+      master_port: 29500
+      master_addr: "localhost"
+      
+      # Performance
+      max_batch_size: 128
+      max_batch_prefill_tokens: 4096
+      max_batch_total_tokens: 8192
+      max_input_length: 4096
+      max_total_tokens: 8192
+      max_waiting_tokens: 20
+      waiting_served_ratio: 1.2
+      
+      # Optimization
+      flash_attention: true
+      use_flash_attn_2: true
+      use_flash_attn_3: false
+      cuda_graphs: true
+      
+      # Speculative Decoding
+      speculative_type: null  # medusa, mlp_speculator, draft_model
+      speculative_draft_model_path: null
+      speculative_num_tokens: 5
+      
+      # Routing
+      router: "text-generation-router"
+      max_concurrent_requests: 128
+      max_best_of: 2
+      validation_workers: 2
+      
+      # Monitoring
+      prometheus_port: 8002
+      log_level: "INFO"
+      json_output: false
+      otlp_endpoint: "http://localhost:4317"
+  
+    # Triton Inference Server
+    triton:
+      enabled: false
+      model_repository: "/models"
+      model_name: "llm"
+      model_version: "1"
+      
+      # Backend
+      backend: "tensorrtllm"  # tensorrtllm, vllm, pytorch
+      tensorrtllm:
+        engine_dir: "/models/tensorrt_engine"
+        max_batch_size: 8
+        max_input_len: 4096
+        max_output_len: 2048
+        max_beam_width: 1
+        enable_kv_cache_reuse: true
+      
+      # Server
+      http_port: 8000
+      grpc_port: 8001
+      metrics_port: 8002
+      
+      # Model Control
+      model_control_mode: "explicit"
+      load_model: true
+      unload_model: true
+      
+      # Batching
+      dynamic_batching:
+        enabled: true
+        max_batch_size: 32
+        preferred_batch_size: [8, 16, 32]
+        max_queue_delay_microseconds: 1000
+      
+      # Optimization
+      optimization_policy: "max_throughput"  # max_throughput, min_latency
+      instance_group:
+        count: 1
+        kind: "GPU"
+        gpus: [0]
+      
+      # Monitoring
+      enable_metrics: true
+      metrics_interval_ms: 1000
+      log_level: "INFO"
+  
+    # Local (Direct Python)
+    local:
+      enabled: false
+      model: "${fine_tune.merging.output_dir}"
+      device: "cuda"
+      dtype: "bfloat16"
+      compile: false
+      compile_mode: "max-autotune"
+      use_flash_attention: true
+  
+    # OpenAI Compatible API
+    openai_compat:
+      enabled: true
+      base_url: "https://api.openai.com/v1"
+      api_key: "${OPENAI_API_KEY}"
+      organization: "${OPENAI_ORG_ID}"
+      timeout: 60
+      max_retries: 3
+  
+  # API Gateway
+  gateway:
+    enabled: true
+    host: "0.0.0.0"
+    port: 8000
+    workers: 4
+    timeout: 60
+    keep_alive: 30
+    
+    # API Versioning
+    version: "v1"
+    prefix: "/api/v1"
+    
+    # CORS
+    cors:
+      enabled: true
+      allow_origins: ["*"]
+      allow_credentials: true
+      allow_methods: ["*"]
+      allow_headers: ["*"]
+      expose_headers: ["X-Request-ID", "X-Process-Time"]
+    
+    # Authentication
+    auth:
+      enabled: true
+      type: "jwt"  # jwt, api_key, oauth2, none
+      jwt:
+        secret_key: "${SECRET_KEY}"
+        algorithm: "HS256"
+        access_token_expire_minutes: 30
+        refresh_token_expire_days: 7
+        issuer: "llm-rag-platform"
+        audience: "llm-rag-api"
+      api_key:
+        header_name: "X-API-Key"
+        keys: {}  # Populated from env/secrets
+      oauth2:
+        enabled: false
+        provider: "auth0"
+        domain: "${OAUTH2_DOMAIN}"
+        client_id: "${OAUTH2_CLIENT_ID}"
+        client_secret: "${OAUTH2_CLIENT_SECRET}"
+        audience: "${OAUTH2_AUDIENCE}"
+    
+    # Rate Limiting
+    rate_limit:
+      enabled: true
+      strategy: "sliding_window"  # fixed_window, sliding_window, token_bucket
+      requests_per_minute: 100
+      requests_per_hour: 1000
+      requests_per_day: 10000
+      tokens_per_minute: 50000
+      burst: 20
+      key_func: "user_id"  # ip, user_id, api_key
+      storage: "redis"  # memory, redis
+      redis_url: "redis://localhost:6379/1"
+      exempt_paths: ["/health", "/metrics", "/docs", "/openapi.json"]
+      custom_limits:
+        - path: "/v1/rag/query"
+          requests_per_minute: 50
+        - path: "/v1/completions"
+          requests_per_minute: 30
+        - path: "/v1/embeddings"
+          requests_per_minute: 100
+    
+    # Request/Response
+    request:
+      max_body_size: "10MB"
+      timeout: 60
+      streaming: true
+      validation: true
+    
+    response:
+      compression: true
+      compression_min_size: 1000
+      cache_control: "no-cache"
+      etag: true
+    
+    # Middleware
+    middleware:
+      - "request_id"
+      - "process_time"
+      - "logging"
+      - "metrics"
+      - "tracing"
+      - "auth"
+      - "rate_limit"
+      - "compression"
+      - "cors"
+      - "exception_handling"
+  
+  # API Endpoints
+  endpoints:
+    # Health
+    health:
+      enabled: true
+      path: "/health"
+      detailed: true
+      include_checks:
+        - "database"
+        - "vector_store"
+        - "embedding"
+        - "model"
+        - "cache"
+    
+    # Metrics
+    metrics:
+      enabled: true
+      path: "/metrics"
+      format: "prometheus"
+    
+    # OpenAPI
+    docs:
+      enabled: true
+      path: "/docs"
+      redoc_path: "/redoc"
+      openapi_path: "/openapi.json"
+    
+    # Chat Completions (OpenAI Compatible)
+    chat_completions:
+      enabled: true
+      path: "/v1/chat/completions"
+      methods: ["POST"]
+      models: ["default"]
+      streaming: true
+      function_calling: true
+      response_format: ["text", "json_object", "json_schema"]
+      logprobs: true
+      top_logprobs: 5
+    
+    # Completions (Legacy)
+    completions:
+      enabled: true
+      path: "/v1/completions"
+      methods: ["POST"]
+      models: ["default"]
+      streaming: true
+      logprobs: true
+      top_logprobs: 5
+    
+    # Embeddings
+    embeddings:
+      enabled: true
+      path: "/v1/embeddings"
+      methods: ["POST"]
+      models: ["bge-m3", "e5-mistral"]
+      batch_size: 100
+      dimensions: 1024
+      encoding_format: "float"
+    
+    # RAG Query
+    rag_query:
+      enabled: true
+      path: "/v1/rag/query"
+      methods: ["POST"]
+      streaming: true
+      include_sources: true
+      include_scores: true
+      max_context_tokens: 8192
+    
+    # RAG Search (Retrieval Only)
+    rag_search:
+      enabled: true
+      path: "/v1/rag/search"
+      methods: ["POST"]
+      include_scores: true
+      include_metadata: true
+    
+    # Model Management
+    models:
+      enabled: true
+      list_path: "/v1/models"
+      load_path: "/v1/models/load"
+      unload_path: "/v1/models/unload"
+      info_path: "/v1/models/{model_id}"
+    
+    # Fine-tuning
+    fine_tune:
+      enabled: false
+      path: "/v1/fine-tune"
+      start_path: "/v1/fine-tune/start"
+      status_path: "/v1/fine-tune/{job_id}"
+      cancel_path: "/v1/fine-tune/{job_id}/cancel"
+    
+    # Evaluation
+    evaluation:
+      enabled: false
+      path: "/v1/eval"
+      run_path: "/v1/eval/run"
+      status_path: "/v1/eval/{job_id}"
+      results_path: "/v1/eval/{job_id}/results"
+  
+  # Model Registry
+  model_registry:
+    enabled: true
+    storage:
+      type: "local"  # local, s3, gcs, mlflow
+      local_path: "${paths.models_registry}"
+      s3_bucket: "${MODEL_REGISTRY_BUCKET}"
+      gcs_bucket: "${MODEL_REGISTRY_BUCKET}"
+      mlflow_uri: "http://localhost:5000"
+    
+    # Staging
+    stages:
+      - "development"
+      - "staging"
+      - "production"
+      - "archived"
+    
+    # Default stage
+    default_stage: "development"
+    
+    # Promotion
+    promotion:
+      enabled: true
+      require_approval: true
+      approvers: ["ml-team"]
+      criteria:
+        min_faithfulness: 0.7
+        min_answer_relevancy: 0.7
+        max_latency_p99_ms: 5000
+        max_hallucination_rate: 0.3
+  
+  # Caching
+  cache:
+    enabled: true
+    backend: "redis"  # redis, memory, disk
+    redis_url: "redis://localhost:6379/2"
+    
+    # Response caching
+    response_cache:
+      enabled: true
+      ttl: 3600  # 1 hour
+      key_prefix: "response:"
+      vary_by: ["user_id", "model", "params"]
+      max_size: "1GB"
+      exclude_paths: ["/v1/chat/completions"]
+    
+    # Embedding cache
+    embedding_cache:
+      enabled: true
+      ttl: 604800  # 7 days
+      key_prefix: "emb:"
+      max_entries: 1000000
+    
+    # KV cache (for vLLM/TGI)
+    kv_cache:
+      enabled: false  # Handled by engine
+      backend: "engine"
+  
+  # Observability
+  observability:
+    logging:
+      level: "INFO"
+      format: "json"
+      file: "${paths.logs}/serving.log"
+      max_size: "100MB"
+      backup_count: 10
+      include_request_body: false
+      include_response_body: false
+      sanitize_fields: ["authorization", "api_key", "password", "token"]
+    
+    metrics:
+      enabled: true
+      prometheus:
+        enabled: true
+        port: 9090
+        path: "/metrics"
+        prefix: "serving"
+      
+      custom_metrics:
+        - name: "requests_total"
+          type: "counter"
+          labels: ["method", "endpoint", "status", "model"]
+        - name: "request_duration_seconds"
+          type: "histogram"
+          labels: ["method", "endpoint", "model"]
+          buckets: [0.01, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0]
+        - name: "tokens_generated_total"
+          type: "counter"
+          labels: ["model"]
+        - name: "tokens_prompt_total"
+          type: "counter"
+          labels: ["model"]
+        - name: "active_requests"
+          type: "gauge"
+          labels: ["model"]
+        - name: "queue_size"
+          type: "gauge"
+          labels: ["model"]
+        - name: "gpu_utilization"
+          type: "gauge"
+          labels: ["gpu_id"]
+        - name: "gpu_memory_used_bytes"
+          type: "gauge"
+          labels: ["gpu_id"]
+        - name: "cache_hit_rate"
+          type: "gauge"
+          labels: ["cache_type"]
+    
+    tracing:
+      enabled: true
+      sampler: "traceidratio"
+      ratio: 0.1
+      exporter: "otlp"
+      endpoint: "http://localhost:4317"
+      propagators: ["tracecontext", "baggage"]
+      resource_attributes:
+        service.name: "llm-rag-serving"
+        service.version: "0.1.0"
+        deployment.environment: "${project.environment}"
+    
+    alerting:
+      enabled: true
+      alertmanager_url: "http://localhost:9093"
+      rules:
+        - name: "HighLatency"
+          condition: "histogram_quantile(0.99, rate(serving_request_duration_seconds_bucket[5m])) > 5"
+          severity: "critical"
+          annotations:
+            summary: "High latency on {{ $labels.endpoint }}"
+        - name: "HighErrorRate"
+          condition: "rate(serving_requests_total{status=~\"5..\"}[5m]) > 0.05"
+          severity: "critical"
+          annotations:
+            summary: "High error rate on {{ $labels.endpoint }}"
+        - name: "HighQueueSize"
+          condition: "serving_queue_size > 100"
+          severity: "warning"
+          annotations:
+            summary: "Request queue building up"
+        - name: "GPUOOM"
+          condition: "serving_gpu_memory_used_bytes / serving_gpu_memory_total_bytes > 0.95"
+          severity: "critical"
+          annotations:
+            summary: "GPU memory near capacity on {{ $labels.gpu_id }}"
+        - name: "LowCacheHitRate"
+          condition: "serving_cache_hit_rate < 0.5"
+          severity: "warning"
+          annotations:
+            summary: "Cache hit rate below 50%"
+  
+  # Scaling
+  scaling:
+    # Horizontal Pod Autoscaler (K8s)
+    hpa:
+      enabled: true
+      min_replicas: 2
+      max_replicas: 10
+      target_cpu_utilization: 70
+      target_memory_utilization: 80
+      custom_metrics:
+        - name: "active_requests"
+          target: 50
+          type: "AverageValue"
+        - name: "queue_size"
+          target: 20
+          type: "AverageValue"
+      behavior:
+        scale_up:
+          stabilization_window_seconds: 60
+          policies:
+            - type: "Percent"
+              value: 100
+              period_seconds: 60
+        scale_down:
+          stabilization_window_seconds: 300
+          policies:
+            - type: "Percent"
+              value: 10
+              period_seconds: 60
+    
+    # Vertical scaling (instance sizing)
+    instance_types:
+      cpu:
+        small: "2 vCPU, 8GB RAM"
+        medium: "4 vCPU, 16GB RAM"
+        large: "8 vCPU, 32GB RAM"
+      gpu:
+        small: "1x T4, 16GB VRAM"
+        medium: "1x A10G, 24GB VRAM"
+        large: "1x A100, 40GB VRAM"
+        xlarge: "1x A100, 80GB VRAM"
+        xxlarge: "2x A100, 80GB VRAM"
+        xxxlarge: "4x A100, 80GB VRAM"
+      recommended:
+        vllm: "gpu.medium"
+        tgi: "gpu.medium"
+        triton: "gpu.large"
+        embedding: "gpu.small"
+  
+  # Security
+  security:
+    # TLS
+    tls:
+      enabled: true
+      cert_file: "${TLS_CERT_FILE}"
+      key_file: "${TLS_KEY_FILE}"
+      ca_file: "${TLS_CA_FILE}"
+      min_version: "1.2"
+      ciphers: "ECDHE+AESGCM:ECDHE+CHACHA20"
+    
+    # Headers
+    headers:
+      hsts: true
+      hsts_max_age: 31536000
+      hsts_include_subdomains: true
+      csp: "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'"
+      frame_options: "DENY"
+      content_type_options: "nosniff"
+      referrer_policy: "strict-origin-when-cross-origin"
+      permissions_policy: "geolocation=(), microphone=()"
+    
+    # Input Sanitization
+    sanitization:
+      enabled: true
+      max_request_size: "10MB"
+      allowed_content_types:
+        - "application/json"
+        - "application/x-www-form-urlencoded"
+      blocked_patterns:
+        - "<script"
+        - "javascript:"
+        - "onerror="
+        - "onload="
+    
+    # Audit Logging
+    audit:
+      enabled: true
+      log_level: "INFO"
+      events:
+        - "authentication"
+        - "authorization"
+        - "model_access"
+        - "data_access"
+        - "config_change"
+      retention_days: 90
+      destination: "file"  # file, syslog, cloud

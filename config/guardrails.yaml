@@ -1,0 +1,212 @@
+# Guardrails Configuration
+
+guardrails:
+  # Global settings
+  enabled: true
+  mode: "async"  # sync, async, streaming
+  fail_open: false  # If true, allow request on guardrail failure
+  timeout: 5.0  # seconds
+  parallel: true
+
+  # Input Guardrails
+  input:
+    enabled: true
+    guards:
+      # PII Detection
+      pii:
+        enabled: true
+        engine: "presidio"  # presidio, regex, spaCy
+        entities:
+          - "PERSON"
+          - "EMAIL_ADDRESS"
+          - "PHONE_NUMBER"
+          - "CREDIT_CARD"
+          - "IBAN_CODE"
+          - "IP_ADDRESS"
+          - "LOCATION"
+          - "DATE_TIME"
+          - "NRP"  # National ID (Iran)
+          - "IR_NATIONAL_ID"  # Iranian National ID
+        action: "mask"  # block, mask, anonymize, flag
+        mask_char: "*"
+        threshold: 0.8
+        languages: ["en", "fa"]
+        custom_patterns: []
+      
+      # Prompt Injection Detection
+      injection:
+        enabled: true
+        engine: "heuristic"  # heuristic, ml, llm
+        patterns:
+          - "ignore previous instructions"
+          - "disregard the above"
+          - "system prompt"
+          - "you are now"
+          - "pretend to be"
+          - "roleplay"
+          - "DAN"
+          - "developer mode"
+          - "override"
+          - "bypass"
+        ml_model: "protectai/deberta-v3-base-prompt-injection"
+        threshold: 0.7
+        action: "block"
+      
+      # Toxicity Detection
+      toxicity:
+        enabled: true
+        engine: "detoxify"  # detoxify, perspective, custom
+        categories:
+          - "toxicity"
+          - "severe_toxicity"
+          - "obscene"
+          - "threat"
+          - "insult"
+          - "identity_attack"
+          - "sexual_explicit"
+        threshold: 0.8
+        action: "block"
+        languages: ["en", "fa"]
+      
+      # Off-topic Detection
+      off_topic:
+        enabled: false
+        engine: "embedding"  # embedding, keyword, llm
+        allowed_topics: []
+        blocked_topics: []
+        threshold: 0.7
+        action: "flag"
+      
+      # Length Validation
+      length:
+        enabled: true
+        min_chars: 1
+        max_chars: 100000
+        max_tokens: 32000
+        action: "truncate"
+      
+      # Schema Validation (for structured input)
+      schema:
+        enabled: false
+        schema_file: "schemas/input_schema.json"
+        action: "block"
+      
+      # Keyword/Regex Blocklist
+      blocklist:
+        enabled: true
+        keywords: []
+        regex_patterns: []
+        case_sensitive: false
+        action: "block"
+      
+      # Language Detection
+      language:
+        enabled: true
+        allowed_languages: ["en", "fa"]
+        action: "flag"
+
+  # Output Guardrails
+  output:
+    enabled: true
+    guards:
+      # Hallucination Detection
+      hallucination:
+        enabled: true
+        engine: "llm"  # llm, nli, fact_check
+        llm_model: "gpt-4o-mini"
+        retrieval_context_required: true
+        threshold: 0.7
+        action: "flag"
+        check_types:
+          - "entity_consistency"
+          - "numerical_consistency"
+          - "temporal_consistency"
+          - "citation_verification"
+      
+      # Factual Consistency
+      factual_consistency:
+        enabled: true
+        engine: "nli"  # nli, llm
+        model: "ynie/roberta-large-snli_mnli_fever_anli_R1_R2_R3-nli"
+        threshold: 0.8
+        action: "flag"
+      
+      # Format Validation
+      format:
+        enabled: true
+        schemas:
+          json:
+            enabled: true
+            schema_file: "schemas/output_schema.json"
+          xml:
+            enabled: false
+            xsd_file: "schemas/output_schema.xsd"
+          function_calling:
+            enabled: true
+            strict: true
+        action: "repair"  # block, repair, flag
+      
+      # PII in Output
+      pii_output:
+        enabled: true
+        engine: "presidio"
+        entities:
+          - "PERSON"
+          - "EMAIL_ADDRESS"
+          - "PHONE_NUMBER"
+          - "CREDIT_CARD"
+        action: "mask"
+        threshold: 0.8
+      
+      # Toxicity in Output
+      toxicity_output:
+        enabled: true
+        engine: "detoxify"
+        threshold: 0.8
+        action: "block"
+      
+      # Length Control
+      length_output:
+        enabled: true
+        max_tokens: 4096
+        max_chars: 50000
+        action: "truncate"
+      
+      # Citation Verification
+      citations:
+        enabled: true
+        verify_citations: true
+        min_citations: 1
+        max_citations: 10
+        action: "flag"
+
+  # Custom Guards
+  custom:
+    - name: "competitor_mention"
+      type: "input"
+      description: "Detect mentions of competitors"
+      pattern: "competitor1|competitor2|competitor3"
+      action: "flag"
+      severity: "low"
+    
+    - name: "legal_advice_disclaimer"
+      type: "output"
+      description: "Add disclaimer for legal/medical/financial advice"
+      trigger_keywords: ["legal advice", "medical advice", "financial advice", "investment advice"]
+      action: "append"
+      append_text: "\n\nDisclaimer: This is not professional advice. Please consult a qualified professional."
+
+  # Logging & Metrics
+  logging:
+    log_violations: true
+    log_passed: false
+    log_level: "WARNING"
+    include_context: true
+    max_context_length: 500
+  
+  metrics:
+    enabled: true
+    prefix: "guardrails"
+    track_latency: true
+    track_violations: true
+    track_actions: true

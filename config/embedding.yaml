@@ -1,0 +1,141 @@
+# Embedding Pipeline Configuration
+
+embedding:
+  # Default model configuration
+  default_model: "bge-m3"  # bge-m3, e5-mistral, openai, cohere, instructor
+  
+  # Model configurations
+  models:
+    # BGE-M3 (Multilingual, 1024 dim, supports dense + sparse + colbert)
+    bge-m3:
+      provider: "sentence-transformers"
+      model_name: "BAAI/bge-m3"
+      dimensions: 1024
+      max_seq_length: 8192
+      pooling: "cls"
+      normalize: true
+      batch_size: 32
+      device: "auto"
+      trust_remote_code: false
+      # Sparse/ColBERT options
+      return_dense: true
+      return_sparse: true
+      return_colbert: false
+    
+    # BGE Large (English, 1024 dim)
+    bge-large:
+      provider: "sentence-transformers"
+      model_name: "BAAI/bge-large-en-v1.5"
+      dimensions: 1024
+      max_seq_length: 512
+      pooling: "cls"
+      normalize: true
+      batch_size: 32
+      device: "auto"
+    
+    # E5 Mistral (Multilingual, 4096 dim)
+    e5-mistral:
+      provider: "sentence-transformers"
+      model_name: "intfloat/e5-mistral-7b-instruct"
+      dimensions: 4096
+      max_seq_length: 4096
+      pooling: "last_token"
+      normalize: true
+      batch_size: 8
+      device: "auto"
+      trust_remote_code: true
+      # Requires instruction prefix: "query: " / "passage: "
+      query_prefix: "query: "
+      passage_prefix: "passage: "
+    
+    # E5 Large (Multilingual, 1024 dim)
+    e5-large:
+      provider: "sentence-transformers"
+      model_name: "intfloat/multilingual-e5-large"
+      dimensions: 1024
+      max_seq_length: 512
+      pooling: "mean"
+      normalize: true
+      batch_size: 32
+      device: "auto"
+      query_prefix: "query: "
+      passage_prefix: "passage: "
+    
+    # OpenAI Embeddings
+    openai:
+      provider: "openai"
+      model_name: "text-embedding-3-large"
+      dimensions: 3072
+      max_seq_length: 8191
+      batch_size: 100
+      api_key: "${OPENAI_API_KEY}"
+      timeout: 60
+      max_retries: 3
+      # Alternative: text-embedding-3-small (1536 dim)
+      # model_name: "text-embedding-3-small"
+      # dimensions: 1536
+    
+    # Cohere Embeddings
+    cohere:
+      provider: "cohere"
+      model_name: "embed-multilingual-v3.0"
+      dimensions: 1024
+      max_seq_length: 512
+      batch_size: 96
+      api_key: "${COHERE_API_KEY}"
+      input_type: "search_document"  # search_document, search_query, classification, clustering
+    
+    # Instructor (Instruction-tuned)
+    instructor:
+      provider: "instructor"
+      model_name: "hkunlp/instructor-xl"
+      dimensions: 768
+      max_seq_length: 512
+      batch_size: 16
+      device: "auto"
+      instruction: "Represent the document for retrieval: "
+
+  # Processing configuration
+  processing:
+    # Batch processing
+    batch_size: 32
+    max_workers: 4
+    prefetch_factor: 2
+    
+    # Caching
+    cache:
+      enabled: true
+      backend: "redis"  # redis, memory, disk
+      ttl: 604800  # 7 days
+      max_entries: 1000000
+      key_prefix: "emb:"
+      compression: true
+    
+    # Optimization
+    optimize:
+      use_fp16: true
+      compile_model: false  # torch.compile
+      quantize: false  # dynamic quantization
+      use_bettertransformer: false
+    
+    # Dimension reduction (optional)
+    reduce_dimensions:
+      enabled: false
+      method: "pca"  # pca, umap, random_projection
+      target_dimensions: 256
+      fit_on_sample: 10000
+
+  # Async processing
+  async:
+    enabled: true
+    max_concurrent_requests: 10
+    queue_size: 1000
+    timeout: 300
+
+  # Monitoring
+  monitoring:
+    log_interval: 100
+    metrics_prefix: "embedding"
+    track_latency: true
+    track_throughput: true
+    track_cache_hit_rate: true

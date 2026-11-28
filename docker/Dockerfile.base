@@ -1,0 +1,60 @@
+# Base Docker image for LLM/RAG Platform
+FROM nvidia/cuda:12.1.1-cudnn8-devel-ubuntu22.04 AS base
+
+# Prevent interactive prompts
+ENV DEBIAN_FRONTEND=noninteractive
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1
+
+# System dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3.11 \
+    python3.11-dev \
+    python3.11-venv \
+    git \
+    curl \
+    wget \
+    build-essential \
+    cmake \
+    libglib2.0-0 \
+    libsm6 \
+    libxext6 \
+    libxrender-dev \
+    libgl1-mesa-glx \
+    libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Set Python 3.11 as default
+RUN update-alternatives --install /usr/bin/python python /usr/bin/python3.11 1
+RUN update-alternatives --install /usr/bin/pip pip /usr/bin/pip3.11 1
+
+# Upgrade pip
+RUN pip install --no-cache-dir --upgrade pip setuptools wheel
+
+# Create non-root user
+ARG USER_ID=1000
+ARG GROUP_ID=1000
+RUN groupadd -g ${GROUP_ID} appuser && \
+    useradd -m -u ${USER_ID} -g ${GROUP_ID} -s /bin/bash appuser
+
+# Working directory
+WORKDIR /app
+
+# Copy requirements first for caching
+COPY requirements.txt requirements-dev.txt requirements-gpu.txt ./
+
+# Install Python dependencies
+RUN pip install --no-cache-dir -r requirements.txt
+
+# GPU dependencies (optional, install at runtime if needed)
+# RUN pip install --no-cache-dir -r requirements-gpu.txt
+
+# Set environment variables
+ENV PATH="/home/appuser/.local/bin:${PATH}"
+ENV PYTHONPATH=/app/src
+
+# Switch to non-root user
+USER appuser
+
+# Default command
+CMD ["python", "-c", "import llm_rag_platform; print('LLM/RAG Platform ready')"]

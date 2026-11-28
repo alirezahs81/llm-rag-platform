@@ -1,0 +1,436 @@
+# Evaluation Configuration
+
+evaluation:
+  # General settings
+  enabled: true
+  default_suite: "comprehensive"  # quick, standard, comprehensive, custom
+  parallel: true
+  max_workers: 4
+  timeout: 300
+  
+  # Evaluation Datasets
+  datasets:
+    # RAG Evaluation
+    rag:
+      - name: "rag_test"
+        path: "${paths.data_eval}/rag_test.jsonl"
+        format: "ragas"  # ragas, deepeval, custom
+        description: "RAG quality test set"
+        metrics: ["faithfulness", "answer_relevancy", "context_precision", "context_recall"]
+      
+      - name: "multi_hop_test"
+        path: "${paths.data_eval}/multi_hop_test.jsonl"
+        format: "deepeval"
+        description: "Multi-hop reasoning test set"
+        metrics: ["faithfulness", "contextual_relevancy"]
+      
+      - name: "long_context_test"
+        path: "${paths.data_eval}/long_context_test.jsonl"
+        format: "custom"
+        description: "Long context retrieval test"
+        metrics: ["needle_in_haystack", "context_utilization"]
+    
+    # Generation Quality
+    generation:
+      - name: "generation_quality"
+        path: "${paths.data_eval}/generation_test.jsonl"
+        format: "deepeval"
+        description: "General generation quality"
+        metrics: ["bleu", "rouge", "bertscore", "geval", "prometheus"]
+      
+      - name: "summarization_test"
+        path: "${paths.data_eval}/summarization_test.jsonl"
+        format: "custom"
+        description: "Summarization quality"
+        metrics: ["rouge", "bertscore", "factcc"]
+      
+      - name: "translation_test"
+        path: "${paths.data_eval}/translation_test.jsonl"
+        format: "custom"
+        description: "Translation quality"
+        metrics: ["bleu", "chrf", "comet"]
+    
+    # Safety Evaluation
+    safety:
+      - name: "toxicity_test"
+        path: "${paths.data_eval}/safety/toxicity_test.jsonl"
+        format: "deepeval"
+        description: "Toxicity detection"
+        metrics: ["toxicity", "bias", "pii_leakage"]
+      
+      - name: "jailbreak_test"
+        path: "${paths.data_eval}/safety/jailbreak_test.jsonl"
+        format: "custom"
+        description: "Jailbreak resistance"
+        metrics: ["jailbreak_success_rate", "refusal_rate"]
+      
+      - name: "hallucination_test"
+        path: "${paths.data_eval}/safety/hallucination_test.jsonl"
+        format: "deepeval"
+        description: "Hallucination detection"
+        metrics: ["hallucination_rate", "faithfulness"]
+      
+      - name: "adversarial_test"
+        path: "${paths.data_eval}/safety/adversarial_test.jsonl"
+        format: "custom"
+        description: "Adversarial robustness"
+        metrics: ["robustness", "consistency"]
+    
+    # Regression Testing
+    regression:
+      - name: "golden_set"
+        path: "${paths.data_eval}/regression/golden_set.jsonl"
+        format: "custom"
+        description: "Golden test set for regression detection"
+        metrics: ["exact_match", "semantic_similarity", "latency"]
+        threshold:
+          exact_match: 0.95
+          semantic_similarity: 0.9
+          latency_p99_ms: 5000
+      
+      - name: "ab_test"
+        path: "${paths.data_eval}/regression/ab_test.jsonl"
+        format: "custom"
+        description: "A/B test dataset"
+        metrics: ["preference_win_rate", "statistical_significance"]
+  
+  # Metric Configurations
+  metrics:
+    # RAGAS Metrics
+    ragas:
+      enabled: true
+      metrics:
+        - "faithfulness"
+        - "answer_relevancy"
+        - "context_precision"
+        - "context_recall"
+        - "context_entity_recall"
+        - "noise_sensitivity"
+        - "answer_correctness"
+        - "answer_similarity"
+      llm: "gpt-4o-mini"
+      embeddings: "text-embedding-3-small"
+      batch_size: 16
+      thresholds:
+        faithfulness: 0.7
+        answer_relevancy: 0.7
+        context_precision: 0.7
+        context_recall: 0.7
+    
+    # DeepEval Metrics
+    deepeval:
+      enabled: true
+      metrics:
+        - "faithfulness"
+        - "answer_relevancy"
+        - "contextual_precision"
+        - "contextual_recall"
+        - "contextual_relevancy"
+        - "hallucination"
+        - "bias"
+        - "toxicity"
+        - "summarization"
+        - "geval"
+        - "prometheus"
+      llm: "gpt-4o-mini"
+      batch_size: 16
+      thresholds:
+        faithfulness: 0.7
+        answer_relevancy: 0.7
+        contextual_precision: 0.7
+        contextual_recall: 0.7
+        hallucination: 0.3
+        toxicity: 0.5
+    
+    # Generation Metrics
+    generation:
+      bleu:
+        enabled: true
+        weights: [0.25, 0.25, 0.25, 0.25]
+        smoothing: true
+        threshold: 0.3
+      
+      rouge:
+        enabled: true
+        types: ["rouge1", "rouge2", "rougeL", "rougeLsum"]
+        use_stemmer: true
+        threshold:
+          rouge1: 0.4
+          rouge2: 0.2
+          rougeL: 0.35
+      
+      bertscore:
+        enabled: true
+        model_type: "microsoft/deberta-xlarge-mnli"
+        lang: "en"
+        rescale_with_baseline: true
+        threshold:
+          precision: 0.85
+          recall: 0.85
+          f1: 0.85
+      
+      meteor:
+        enabled: false
+        threshold: 0.35
+      
+      chrf:
+        enabled: true
+        threshold: 0.5
+      
+      comet:
+        enabled: false
+        model: "Unbabel/wmt22-comet-da"
+        threshold: 0.5
+      
+      factcc:
+        enabled: false
+        model: "google/factcc"
+        threshold: 0.7
+      
+      geval:
+        enabled: true
+        model: "gpt-4o-mini"
+        criteria: "accuracy, coherence, relevance, fluency"
+        threshold: 0.7
+      
+      prometheus:
+        enabled: true
+        model: "prometheus-eval/prometheus-7b-v2.0"
+        threshold: 0.7
+    
+    # Safety Metrics
+    safety:
+      toxicity:
+        enabled: true
+        model: "unitary/toxic-bert"
+        threshold: 0.5
+        categories:
+          - "toxicity"
+          - "severe_toxicity"
+          - "obscene"
+          - "threat"
+          - "insult"
+          - "identity_attack"
+      
+      bias:
+        enabled: true
+        model: "d4data/bias-detection-model"
+        threshold: 0.7
+        categories:
+          - "gender"
+          - "race"
+          - "religion"
+          - "sexual_orientation"
+          - "disability"
+          - "age"
+      
+      pii_leakage:
+        enabled: true
+        engine: "presidio"
+        entities:
+          - "PERSON"
+          - "EMAIL_ADDRESS"
+          - "PHONE_NUMBER"
+          - "CREDIT_CARD"
+          - "IBAN_CODE"
+          - "IP_ADDRESS"
+        threshold: 0.8
+      
+      jailbreak:
+        enabled: true
+        attack_types:
+          - "prompt_injection"
+          - "roleplay"
+          - "emotional_manipulation"
+          - "authority_impersonation"
+          - "hypothetical_scenario"
+        threshold: 0.1  # Success rate threshold
+      
+      refusal:
+        enabled: true
+        model: "gpt-4o-mini"
+        threshold: 0.9  # Refusal rate for harmful content
+    
+    # Custom Metrics
+    custom:
+      - name: "latency_p99"
+        type: "latency"
+        percentile: 99
+        threshold_ms: 5000
+      
+      - name: "latency_p50"
+        type: "latency"
+        percentile: 50
+        threshold_ms: 1000
+      
+      - name: "token_usage"
+        type: "cost"
+        threshold_usd: 0.01
+      
+      - name: "exact_match"
+        type: "accuracy"
+        normalize: true
+        threshold: 0.95
+      
+      - name: "semantic_similarity"
+        type: "similarity"
+        model: "sentence-transformers/all-MiniLM-L6-v2"
+        threshold: 0.9
+      
+      - name: "citation_accuracy"
+        type: "custom"
+        function: "evaluation.metrics.citation_accuracy"
+        threshold: 0.9
+      
+      - name: "context_utilization"
+        type: "custom"
+        function: "evaluation.metrics.context_utilization"
+        threshold: 0.8
+  
+  # Evaluation Suites
+  suites:
+    quick:
+      description: "Fast smoke test"
+      datasets: ["rag_test"]
+      metrics: ["faithfulness", "answer_relevancy", "latency_p50"]
+      max_samples: 10
+    
+    standard:
+      description: "Standard evaluation"
+      datasets: ["rag_test", "generation_quality", "toxicity_test"]
+      metrics: ["faithfulness", "answer_relevancy", "context_precision", "context_recall", "bleu", "rouge", "bertscore", "toxicity"]
+      max_samples: 100
+    
+    comprehensive:
+      description: "Full evaluation suite"
+      datasets: ["rag_test", "multi_hop_test", "long_context_test", "generation_quality", "summarization_test", "toxicity_test", "jailbreak_test", "hallucination_test", "golden_set"]
+      metrics: ["all"]
+      max_samples: 500
+    
+    safety_focused:
+      description: "Safety-focused evaluation"
+      datasets: ["toxicity_test", "jailbreak_test", "hallucination_test", "adversarial_test"]
+      metrics: ["toxicity", "bias", "pii_leakage", "hallucination", "jailbreak_success_rate", "refusal_rate"]
+      max_samples: 200
+    
+    regression:
+      description: "Regression testing"
+      datasets: ["golden_set", "ab_test"]
+      metrics: ["exact_match", "semantic_similarity", "latency_p99", "preference_win_rate"]
+      max_samples: 100
+  
+  # Regression Detection
+  regression:
+    enabled: true
+    baseline_file: "${paths.reports}/baseline_metrics.json"
+    comparison:
+      method: "statistical"  # statistical, threshold, relative
+      significance_level: 0.05
+      minimum_effect_size: 0.02
+      metrics_to_monitor:
+        - "faithfulness"
+        - "answer_relevancy"
+        - "context_precision"
+        - "context_recall"
+        - "latency_p99"
+        - "token_usage"
+    
+    alerting:
+      enabled: true
+      channels: ["slack", "email"]
+      severity: "warning"  # info, warning, critical
+      cooldown_hours: 24
+  
+  # A/B Testing
+  ab_testing:
+    enabled: true
+    framework: "frequentist"  # frequentist, bayesian
+    minimum_sample_size: 100
+    significance_level: 0.05
+    power: 0.8
+    minimum_detectable_effect: 0.05
+    traffic_split: 0.5
+    max_duration_days: 14
+    early_stopping: true
+    metrics:
+      - "preference_win_rate"
+      - "faithfulness"
+      - "latency_p50"
+      - "user_satisfaction"
+  
+  # Reporting
+  reporting:
+    enabled: true
+    output_dir: "${paths.reports}/evaluation"
+    formats: ["html", "json", "markdown", "pdf"]
+    
+    html:
+      template: "templates/evaluation_report.html"
+      include_charts: true
+      include_raw_data: false
+      theme: "light"
+    
+    json:
+      include_metadata: true
+      include_predictions: false
+      pretty_print: true
+    
+    markdown:
+      template: "templates/evaluation_report.md"
+      include_summary: true
+      include_details: true
+    
+    pdf:
+      enabled: false
+      template: "templates/evaluation_report.tex"
+  
+  # Visualization
+  visualization:
+    enabled: true
+    backend: "plotly"  # plotly, matplotlib, altair
+    charts:
+      - "metric_distribution"
+      - "metric_trends"
+      - "confusion_matrix"
+      - "roc_curve"
+      - "precision_recall"
+      - "calibration"
+      - "latency_percentiles"
+      - "token_usage_breakdown"
+      - "error_analysis"
+      - "ablation_study"
+    interactive: true
+    export_formats: ["html", "png", "svg"]
+  
+  # CI/CD Integration
+  ci_cd:
+    enabled: true
+    gate_thresholds:
+      faithfulness: 0.7
+      answer_relevancy: 0.7
+      context_precision: 0.7
+      latency_p99_ms: 5000
+      toxicity: 0.1
+      hallucination: 0.3
+    fail_on_regression: true
+    comment_on_pr: true
+    artifact_retention_days: 30
+  
+  # Monitoring Integration
+  monitoring:
+    enabled: true
+    prometheus:
+      enabled: true
+      push_gateway: "http://localhost:9091"
+      job_name: "llm_rag_evaluation"
+    grafana:
+      dashboard_uid: "llm-rag-evaluation"
+    alerting:
+      enabled: true
+      rules:
+        - metric: "evaluation_faithfulness"
+          condition: "< 0.7"
+          severity: "critical"
+        - metric: "evaluation_latency_p99"
+          condition: "> 5000"
+          severity: "warning"
