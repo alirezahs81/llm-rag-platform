@@ -90,7 +90,7 @@ security:
   algorithm: "HS256"
   access_token_expire_minutes: 30
   refresh_token_expire_days: 7
-  cors_origins: ["*"]
+  cors_origins: []
   rate_limit: "100/minute"
 
 # Monitoring

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "llm-rag-platform"
 version = "0.1.0"
-description = "Production-grade LLM/RAG Platform with fine-tuning, vector search, guardrails, and evaluation"
+description = "Local retrieval-augmented generation toolkit with persistent SQLite vector search"
 readme = "README.md"
 license = {text = "MIT"}
 authors = [

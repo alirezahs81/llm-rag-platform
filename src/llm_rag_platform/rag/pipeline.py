@@ -305,7 +305,7 @@ class RAGPipeline:
         question: str,
         collection: str = "default",
         top_k: int = 5,
-        score_threshold: float = -1.0,
+        score_threshold: float = 0.0,
     ) -> RAGResponse:
         """Retrieve relevant chunks and generate an answer grounded in them."""
         if not question.strip():

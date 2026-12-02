@@ -143,3 +143,15 @@ def test_query_returns_clear_message_for_empty_collection(tmp_path: Path) -> Non
     assert "could not find relevant information" in response.answer.lower()
     assert response.sources == []
     pipeline.close()
+
+
+def test_yaml_config_loaders_resolve_project_config_directory() -> None:
+    from llm_rag_platform.config import load_ingestion_config, load_rag_config
+
+    ingestion_config = load_ingestion_config()
+    rag_config = load_rag_config()
+
+    assert "chunking" in ingestion_config
+    assert "sources" in ingestion_config
+    assert "retrieval" in rag_config
+    assert "generation" in rag_config
