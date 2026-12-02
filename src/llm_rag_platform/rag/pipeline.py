@@ -5,7 +5,6 @@ load files -> chunk -> embed -> persist -> retrieve -> generate.
 """
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import os
 import time
@@ -57,7 +56,7 @@ class _TextExtractor(HTMLParser):
         self.parts: list[str] = []
         self._ignored_depth = 0
 
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+    def handle_starttag(self, tag: str, _attrs: list[tuple[str, str | None]]) -> None:
         if tag.lower() in {"script", "style", "noscript"}:
             self._ignored_depth += 1
         elif tag.lower() in {"p", "div", "br", "li", "h1", "h2", "h3"}:
