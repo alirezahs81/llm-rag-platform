@@ -8,10 +8,10 @@ from __future__ import annotations
 import hashlib
 import os
 import time
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
-from collections.abc import Sequence
 from typing import Any, Protocol
 
 from llm_rag_platform.embedding.sentence_transformer import SentenceTransformerEmbedder
