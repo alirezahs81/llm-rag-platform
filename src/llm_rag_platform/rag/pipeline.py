@@ -166,6 +166,7 @@ class RAGPipeline:
         if chunk_overlap < 0 or chunk_overlap >= chunk_size:
             raise ValueError("chunk_overlap must be between zero and chunk_size - 1")
 
+        embedding_model = os.getenv("EMBEDDING_MODEL", embedding_model)
         self.embedder = embedder or SentenceTransformerEmbedder(embedding_model)
         self.store = store or SQLiteVectorStore(database_path)
         self.generator = generator
