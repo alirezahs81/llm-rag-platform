@@ -4,8 +4,9 @@ from __future__ import annotations
 import json
 import math
 import sqlite3
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 
 class SQLiteVectorStore:
@@ -179,7 +180,7 @@ class SQLiteVectorStore:
             if vector_norm == 0:
                 score = 0.0
             else:
-                dot = sum(left * right for left, right in zip(query, vector))
+                dot = sum(left * right for left, right in zip(query, vector, strict=True))
                 score = dot / (query_norm * vector_norm)
             if score >= score_threshold:
                 results.append(

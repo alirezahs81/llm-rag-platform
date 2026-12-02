@@ -11,7 +11,8 @@ import time
 from dataclasses import asdict, dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Any, Protocol, Sequence
+from collections.abc import Sequence
+from typing import Any, Protocol
 
 from llm_rag_platform.embedding.sentence_transformer import SentenceTransformerEmbedder
 from llm_rag_platform.vector_store.sqlite import SQLiteVectorStore
@@ -280,7 +281,7 @@ class RAGPipeline:
             raise RuntimeError("Embedder returned a different number of vectors than inputs")
 
         records = []
-        for chunk, vector in zip(all_chunks, vectors):
+        for chunk, vector in zip(all_chunks, vectors, strict=True):
             records.append(
                 {
                     "id": chunk["id"],

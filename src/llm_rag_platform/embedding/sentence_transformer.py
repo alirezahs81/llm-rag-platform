@@ -4,7 +4,7 @@ The model is loaded lazily so importing the package does not require PyTorch.
 """
 from __future__ import annotations
 
-from typing import Sequence
+from collections.abc import Sequence
 
 
 class SentenceTransformerEmbedder:
