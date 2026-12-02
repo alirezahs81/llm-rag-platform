@@ -154,7 +154,7 @@ class RAGPipeline:
 
     def __init__(
         self,
-        embedding_model: str = "intfloat/multilingual-e5-small",
+        embedding_model: str | None = None,
         database_path: str | Path = "data/vectors.sqlite3",
         chunk_size: int = 1200,
         chunk_overlap: int = 180,
@@ -167,8 +167,10 @@ class RAGPipeline:
         if chunk_overlap < 0 or chunk_overlap >= chunk_size:
             raise ValueError("chunk_overlap must be between zero and chunk_size - 1")
 
-        embedding_model = os.getenv("EMBEDDING_MODEL", embedding_model)
-        self.embedder = embedder or SentenceTransformerEmbedder(embedding_model)
+        resolved_model = embedding_model or os.getenv(
+            "EMBEDDING_MODEL", "intfloat/multilingual-e5-small"
+        )
+        self.embedder = embedder or SentenceTransformerEmbedder(resolved_model)
         self.store = store or SQLiteVectorStore(database_path)
         self.generator = generator
         self.chunk_size = chunk_size

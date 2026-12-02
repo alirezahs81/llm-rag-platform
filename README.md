@@ -105,6 +105,7 @@ finally:
 Install the lightweight test dependencies and run the unit suite:
 
 ~~~bash
+python -m pip install --no-deps -e .
 python -m pip install -r requirements-ci.txt
 python -m pytest tests/unit -q
 ~~~

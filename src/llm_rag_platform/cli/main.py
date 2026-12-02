@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from pathlib import Path
 
 import click
@@ -36,7 +37,7 @@ def cli() -> None:
 )
 @click.option(
     "--embedding-model",
-    default="intfloat/multilingual-e5-small",
+    default=os.getenv("EMBEDDING_MODEL", "intfloat/multilingual-e5-small"),
     show_default=True,
 )
 def ingest(source: Path, collection: str, database: Path, embedding_model: str) -> None:
