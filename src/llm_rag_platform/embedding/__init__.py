@@ -10,6 +10,7 @@ __all__ = [
     "BaseEmbedder",
     "EmbeddingResult",
     "EmbeddingCache",
+    "EmbeddingPipeline",
     "BGEEmbedder",
     "E5Embedder",
     "BGELargeEmbedder",
@@ -24,7 +25,12 @@ def __getattr__(name: str):
         )
 
         return SentenceTransformerEmbedder
-    if name in {"BaseEmbedder", "EmbeddingResult", "EmbeddingCache"}:
+    if name in {
+        "BaseEmbedder",
+        "EmbeddingResult",
+        "EmbeddingCache",
+        "EmbeddingPipeline",
+    }:
         from llm_rag_platform.embedding import base
 
         return getattr(base, name)
