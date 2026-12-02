@@ -41,7 +41,7 @@ class Document:
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "Document":
         return cls(
-            id=data["id"],
+            id=data.get("id", ""),
             content=data["content"],
             metadata=data.get("metadata", {}),
             embedding=data.get("embedding"),
@@ -73,7 +73,7 @@ class BaseLoader(ABC):
     """Abstract base class for document loaders."""
     
     def __init__(self, config: Optional[Dict[str, Any]] = None):
-        self.config = config or load_ingestion_config()
+        self.config = config if config is not None else load_ingestion_config()
         self.supported_extensions: List[str] = []
     
     @abstractmethod
@@ -108,7 +108,7 @@ class BaseLoader(ABC):
     def validate_source(self, source: str) -> bool:
         """Validate that source exists and is accessible."""
         if source.startswith(("http://", "https://")):
-            return True  # URL validation would need actual request
+            return False  # Remote sources require a dedicated safe URL loader.
         path = Path(source)
         return path.exists() and path.is_file()
 
@@ -117,7 +117,7 @@ class BaseChunker(ABC):
     """Abstract base class for document chunkers."""
     
     def __init__(self, config: Optional[Dict[str, Any]] = None):
-        self.config = config or load_ingestion_config()
+        self.config = config if config is not None else load_ingestion_config()
     
     @abstractmethod
     def chunk(self, document: Document) -> List[Document]:
@@ -153,7 +153,7 @@ class BaseMetadataEnricher(ABC):
     """Abstract base class for metadata enrichment."""
     
     def __init__(self, config: Optional[Dict[str, Any]] = None):
-        self.config = config or load_ingestion_config()
+        self.config = config if config is not None else load_ingestion_config()
     
     @abstractmethod
     async def enrich(self, document: Document) -> Document:
@@ -170,7 +170,7 @@ class IngestionPipeline:
     """Orchestrates the ingestion process: load -> chunk -> enrich -> output."""
     
     def __init__(self, config: Optional[Dict[str, Any]] = None):
-        self.config = config or load_ingestion_config()
+        self.config = config if config is not None else load_ingestion_config()
         self.loaders: List[BaseLoader] = []
         self.chunker: Optional[BaseChunker] = None
         self.enrichers: List[BaseMetadataEnricher] = []
@@ -267,7 +267,6 @@ class IngestionPipeline:
                         if enricher.can_enrich(doc):
                             doc = await enricher.enrich(doc)
                             stats["enriched"] += 1
-                            break
                     enriched_docs.append(doc)
                 documents = enriched_docs
             
@@ -294,6 +293,7 @@ class IngestionPipeline:
     ) -> List[IngestionResult]:
         """Process all matching files in a directory."""
         extensions = extensions or self.config.get("sources", {}).get("local", {}).get("extensions", [])
+        normalized_extensions = {extension.lower() for extension in extensions}
         exclude_patterns = self.config.get("sources", {}).get("local", {}).get("exclude_patterns", [])
         
         path = Path(directory)
@@ -312,7 +312,7 @@ class IngestionPipeline:
                 continue
             
             # Check extension
-            if extensions and file_path.suffix not in extensions:
+            if normalized_extensions and file_path.suffix.lower() not in normalized_extensions:
                 continue
             
             # Check exclude patterns
@@ -345,6 +345,8 @@ class IngestionPipeline:
         # Filter by length
         min_len = post_config.get("filter_min_length", 50)
         max_len = post_config.get("filter_max_length", 10000)
+        if min_len < 0 or max_len < min_len:
+            raise ValueError("Post-processing length limits must satisfy 0 <= min <= max")
         documents = [d for d in documents if min_len <= len(d.content) <= max_len]
         
         # Remove duplicates
@@ -368,7 +370,7 @@ class IngestionPipeline:
         source_path: str,
         collection: str = "default",
     ) -> List[IngestionResult]:
-        """Run ingestion pipeline on source."""
+        """Load and process a source; this does not embed or persist vectors."""
         path = Path(source_path)
         
         if path.is_file():

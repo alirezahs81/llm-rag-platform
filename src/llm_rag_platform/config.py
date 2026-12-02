@@ -86,6 +86,8 @@ class ServicesConfig:
     mlflow_tracking_uri: str = "http://localhost:5000"
     mlflow_experiment_name: str = "llm-rag-platform"
     mlflow_artifact_location: str = "models/registry"
+    milvus_uri: str = "http://localhost:19530"
+    qdrant_url: str = "http://localhost:6333"
     
     langsmith_enabled: bool = False
     langsmith_api_key: str = ""
@@ -109,7 +111,7 @@ class SecurityConfig:
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
     refresh_token_expire_days: int = 7
-    cors_origins: list = field(default_factory=lambda: ["*"])
+    cors_origins: list = field(default_factory=list)
     rate_limit: str = "100/minute"
 
 
@@ -175,13 +177,15 @@ class ConfigManager:
         # Load from YAML files
         config_dir = Path(os.getenv("CONFIG_PATH", "config"))
         if not config_dir.is_absolute():
-            config_dir = Path(__file__).parent.parent.parent.parent / config_dir
+            config_dir = Path(__file__).resolve().parents[2] / config_dir
         
         # Load base config
         base_path = config_dir / "base.yaml"
         if base_path.exists():
-            with open(base_path, 'r') as f:
-                yaml_config = yaml.safe_load(f)
+            with open(base_path, "r", encoding="utf-8") as f:
+                yaml_config = yaml.safe_load(f) or {}
+            if not isinstance(yaml_config, dict):
+                raise ValueError(f"Base config must contain a YAML mapping: {base_path}")
             self._apply_yaml(config, yaml_config)
         
         # Override with environment variables
@@ -194,7 +198,7 @@ class ConfigManager:
         for key, value in yaml_config.items():
             if hasattr(config, key):
                 attr = getattr(config, key)
-                if hasattr(attr, '__dataclass_fields__'):
+                if hasattr(attr, "__dataclass_fields__") and isinstance(value, dict):
                     # Nested dataclass
                     self._apply_yaml(attr, value)
                 elif isinstance(attr, dict):
@@ -263,9 +267,10 @@ class ConfigManager:
                 return None
         return current
     
-    def reload(self):
-        """Reload configuration from file."""
+    def reload(self) -> Config:
+        """Reload configuration from file and return the new value."""
         self._config = self._load_config()
+        return self._config
 
 
 # Global instance
@@ -282,81 +287,68 @@ def reload_config() -> Config:
     return ConfigManager().reload()
 
 
-# Sub-config loaders for specific modules
+def _load_yaml_config(filename: str) -> Dict[str, Any]:
+    """Load one YAML config, honoring CONFIG_PATH and unwrapping its section."""
+    config_dir = Path(os.getenv("CONFIG_PATH", "config"))
+    if not config_dir.is_absolute():
+        config_dir = Path(__file__).resolve().parents[2] / config_dir
+    config_path = config_dir / filename
+    if not config_path.exists():
+        return {}
+
+    with open(config_path, "r", encoding="utf-8") as file:
+        loaded = yaml.safe_load(file) or {}
+    if not isinstance(loaded, dict):
+        raise ValueError(f"Config file must contain a YAML mapping: {config_path}")
+
+    section = Path(filename).stem
+    nested = loaded.get(section)
+    if isinstance(nested, dict):
+        return nested
+    return loaded
+
+
 def load_ingestion_config() -> Dict[str, Any]:
     """Load ingestion-specific configuration."""
-    config_path = Path(__file__).parent.parent.parent.parent / "config" / "ingestion.yaml"
-    if config_path.exists():
-        with open(config_path, 'r') as f:
-            return yaml.safe_load(f)
-    return {}
+    return _load_yaml_config("ingestion.yaml")
 
 
 def load_embedding_config() -> Dict[str, Any]:
     """Load embedding-specific configuration."""
-    config_path = Path(__file__).parent.parent.parent.parent / "config" / "embedding.yaml"
-    if config_path.exists():
-        with open(config_path, 'r') as f:
-            return yaml.safe_load(f)
-    return {}
+    return _load_yaml_config("embedding.yaml")
 
 
 def load_vector_store_config() -> Dict[str, Any]:
     """Load vector store configuration."""
-    config_path = Path(__file__).parent.parent.parent.parent / "config" / "vector_store.yaml"
-    if config_path.exists():
-        with open(config_path, 'r') as f:
-            return yaml.safe_load(f)
-    return {}
+    return _load_yaml_config("vector_store.yaml")
 
 
 def load_guardrails_config() -> Dict[str, Any]:
-    """Load guardrails configuration."""
-    config_path = Path(__file__).parent.parent.parent.parent / "config" / "guardrails.yaml"
-    if config_path.exists():
-        with open(config_path, 'r') as f:
-            return yaml.safe_load(f)
-    return {}
+    """Load guardrails-specific configuration."""
+    return _load_yaml_config("guardrails.yaml")
 
 
 def load_rag_config() -> Dict[str, Any]:
-    """Load RAG configuration."""
-    config_path = Path(__file__).parent.parent.parent.parent / "config" / "rag.yaml"
-    if config_path.exists():
-        with open(config_path, 'r') as f:
-            return yaml.safe_load(f)
-    return {}
+    """Load RAG-specific configuration."""
+    return _load_yaml_config("rag.yaml")
 
 
 def load_fine_tune_config() -> Dict[str, Any]:
     """Load fine-tuning configuration."""
-    config_path = Path(__file__).parent.parent.parent.parent / "config" / "fine_tune.yaml"
-    if config_path.exists():
-        with open(config_path, 'r') as f:
-            return yaml.safe_load(f)
-    return {}
+    return _load_yaml_config("fine_tune.yaml")
 
 
 def load_evaluation_config() -> Dict[str, Any]:
     """Load evaluation configuration."""
-    config_path = Path(__file__).parent.parent.parent.parent / "config" / "evaluation.yaml"
-    if config_path.exists():
-        with open(config_path, 'r') as f:
-            return yaml.safe_load(f)
-    return {}
+    return _load_yaml_config("evaluation.yaml")
 
 
 def load_serving_config() -> Dict[str, Any]:
     """Load serving configuration."""
-    config_path = Path(__file__).parent.parent.parent.parent / "config" / "serving.yaml"
-    if config_path.exists():
-        with open(config_path, 'r') as f:
-            return yaml.safe_load(f)
-    return {}
+    return _load_yaml_config("serving.yaml")
 
 
 if __name__ == "__main__":
-    # Test config loading
     cfg = get_config()
     print(f"Project: {cfg.project.name}")
     print(f"Environment: {cfg.project.environment}")

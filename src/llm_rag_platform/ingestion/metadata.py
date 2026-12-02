@@ -43,8 +43,8 @@ class EntityEnricher(BaseMetadataEnricher):
             try:
                 import spacy
                 self._nlp = spacy.load("en_core_web_sm")
-            except OSError:
-                # Model not installed
+            except (ImportError, OSError):
+                # Optional NLP package or model is not installed
                 self._nlp = None
         return self._nlp
     
