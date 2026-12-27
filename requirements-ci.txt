@@ -1,0 +1,21 @@
+# Minimal dependencies for CI unit tests and static checks.
+# Install runtime package metadata without pulling the optional full ML/RAG stack.
+pytest>=8.0,<9
+pytest-asyncio>=0.23,<2
+pytest-cov>=5,<7
+ruff>=0.6,<1
+black>=24,<27
+isort>=5.13,<7
+mypy>=1.10,<2
+bandit>=1.7,<2
+safety>=3,<4
+PyYAML>=6,<7
+python-dotenv>=1,<2
+tiktoken>=0.7,<1
+
+# Lightweight ingestion deps used by unit tests
+python-frontmatter>=1.0,<2
+markdown>=3.5,<4
+beautifulsoup4>=4.12,<5
+pydantic>=2.5,<3
+pydantic-settings>=2.1,<3
