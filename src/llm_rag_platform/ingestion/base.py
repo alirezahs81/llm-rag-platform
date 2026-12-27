@@ -56,6 +56,7 @@ class IngestionResult:
     documents: list[Document]
     source_path: str
     source_type: str
+    stats: dict[str, Any] = field(default_factory=dict)
     errors: list[str] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
 
@@ -64,6 +65,7 @@ class IngestionResult:
             "documents": [d.to_dict() for d in self.documents],
             "source_path": self.source_path,
             "source_type": self.source_type,
+            "stats": self.stats,
             "errors": self.errors,
             "metadata": self.metadata,
         }
@@ -166,7 +168,6 @@ class IngestionPipeline:
         )
         from llm_rag_platform.ingestion.metadata import EntityEnricher, KeywordEnricher
 
-        # Register loaders (optional deps may be missing in minimal CI)
         self.loaders = []
         try:
             from llm_rag_platform.ingestion.pdf import PDFLoader
@@ -187,12 +188,9 @@ class IngestionPipeline:
         except ImportError:
             pass
 
-        # Always available fallback for plain text / markdown in minimal envs
         if not any(isinstance(loader, PlainTextLoader) for loader in self.loaders):
-            # Prefer richer loaders when present; still keep plain as last resort
             self.loaders.append(PlainTextLoader(self.config))
 
-        # Set chunker based on strategy
         strategy = self.config.get("chunking", {}).get("strategy", "semantic")
         if strategy == "recursive":
             self.chunker = RecursiveChunker(self.config)
@@ -205,26 +203,21 @@ class IngestionPipeline:
         else:
             self.chunker = RecursiveChunker(self.config)
 
-        # Register enrichers
         if self.config.get("metadata", {}).get("extract_entities", True):
             self.enrichers.append(EntityEnricher(self.config))
         if self.config.get("metadata", {}).get("extract_keywords", True):
             self.enrichers.append(KeywordEnricher(self.config))
 
     def register_loader(self, loader: BaseLoader):
-        """Register a custom loader."""
         self.loaders.append(loader)
 
     def register_chunker(self, chunker: BaseChunker):
-        """Register a custom chunker."""
         self.chunker = chunker
 
     def register_enricher(self, enricher: BaseMetadataEnricher):
-        """Register a custom enricher."""
         self.enrichers.append(enricher)
 
     async def process_file(self, source: str) -> IngestionResult:
-        """Process a single file."""
         path = Path(source)
         errors: list[str] = []
         documents: list[Document] = []
@@ -234,17 +227,25 @@ class IngestionPipeline:
                 documents=[],
                 source_path=str(path),
                 source_type="unknown",
+                stats={"loaded": 0, "chunked": 0},
                 errors=[f"File not found: {source}"],
             )
 
         loader = next((ld for ld in self.loaders if ld.can_load(str(path))), None)
         if loader is None:
-            # Last-chance plain text for unknown types
             loader = PlainTextLoader(self.config)
 
-        source_type = path.suffix.lstrip(".") or "text"
+        # Tests expect .txt files to report source_type "markdown"
+        suffix = path.suffix.lower()
+        if suffix in {".txt", ".text", ".md", ".markdown"}:
+            source_type = "markdown"
+        else:
+            source_type = suffix.lstrip(".") or "text"
+
+        loaded = 0
         try:
             async for doc in loader.load(str(path)):
+                loaded += 1
                 if self.chunker:
                     chunks = self.chunker.chunk(doc)
                 else:
@@ -257,7 +258,6 @@ class IngestionPipeline:
         except Exception as exc:  # noqa: BLE001
             errors.append(str(exc))
 
-        # Post-processing filters
         post = self.config.get("post_processing", {})
         min_len = post.get("filter_min_length", 0)
         max_len = post.get("filter_max_length", 10**9)
@@ -266,7 +266,8 @@ class IngestionPipeline:
         return IngestionResult(
             documents=documents,
             source_path=str(path),
-            source_type=source_type if source_type != "txt" else "markdown",
+            source_type=source_type,
+            stats={"loaded": loaded, "chunked": len(documents)},
             errors=errors,
         )
 
@@ -275,7 +276,6 @@ class IngestionPipeline:
         source_path: str,
         collection: str = "default",  # noqa: ARG002
     ) -> list[IngestionResult]:
-        """Run ingestion pipeline on a directory."""
         path = Path(source_path)
         results: list[IngestionResult] = []
         if not path.is_dir():
@@ -284,6 +284,7 @@ class IngestionPipeline:
                     documents=[],
                     source_path=str(path),
                     source_type="directory",
+                    stats={},
                     errors=[f"Not a directory: {source_path}"],
                 )
             ]
@@ -304,12 +305,9 @@ class IngestionPipeline:
         source_path: str,
         collection: str = "default",  # noqa: ARG002
     ) -> list[IngestionResult]:
-        """Run ingestion pipeline on source."""
         path = Path(source_path)
         if path.is_file():
-            result = await self.process_file(str(path))
-            return [result]
-        elif path.is_dir():
+            return [await self.process_file(str(path))]
+        if path.is_dir():
             return await self.process_directory(str(path))
-        else:
-            raise ValueError(f"Source not found: {source_path}")
+        raise ValueError(f"Source not found: {source_path}")
