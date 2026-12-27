@@ -2,42 +2,52 @@
 Document Ingestion Module
 Supports multiple sources, chunking strategies, and metadata enrichment.
 """
+
 from llm_rag_platform.ingestion.base import (
-    Document,
-    IngestionResult,
-    BaseLoader,
     BaseChunker,
+    BaseLoader,
     BaseMetadataEnricher,
+    Document,
     IngestionPipeline,
+    IngestionResult,
 )
-from llm_rag_platform.ingestion.pdf import PDFLoader, PDFLoaderAdvanced, PDFLoaderUnstructured
-from llm_rag_platform.ingestion.markdown import MarkdownLoader, MarkdownSectionLoader
-from llm_rag_platform.ingestion.html import HTMLLoader, WebLoader, WebCrawlerLoader
 from llm_rag_platform.ingestion.chunker import (
+    CodeChunker,
+    MarkdownChunker,
     RecursiveChunker,
     SemanticChunker,
-    MarkdownChunker,
-    CodeChunker,
 )
 from llm_rag_platform.ingestion.metadata import (
+    ClassificationEnricher,
     EntityEnricher,
     KeywordEnricher,
-    SummaryEnricher,
-    ClassificationEnricher,
     LanguageEnricher,
+    SummaryEnricher,
 )
-from llm_rag_platform.ingestion.pipeline import IngestionPipeline
+
+# Optional loaders — require extra packages (trafilatura, pypdf, etc.)
+try:
+    from llm_rag_platform.ingestion.pdf import PDFLoader, PDFLoaderAdvanced, PDFLoaderUnstructured
+except ImportError:  # pragma: no cover
+    PDFLoader = PDFLoaderAdvanced = PDFLoaderUnstructured = None  # type: ignore
+
+try:
+    from llm_rag_platform.ingestion.markdown import MarkdownLoader, MarkdownSectionLoader
+except ImportError:  # pragma: no cover
+    MarkdownLoader = MarkdownSectionLoader = None  # type: ignore
+
+try:
+    from llm_rag_platform.ingestion.html import HTMLLoader, WebCrawlerLoader, WebLoader
+except ImportError:  # pragma: no cover
+    HTMLLoader = WebCrawlerLoader = WebLoader = None  # type: ignore
 
 __all__ = [
-    # Base classes
     "Document",
     "IngestionResult",
     "BaseLoader",
     "BaseChunker",
     "BaseMetadataEnricher",
     "IngestionPipeline",
-    
-    # Loaders
     "PDFLoader",
     "PDFLoaderAdvanced",
     "PDFLoaderUnstructured",
@@ -46,14 +56,10 @@ __all__ = [
     "HTMLLoader",
     "WebLoader",
     "WebCrawlerLoader",
-    
-    # Chunkers
     "RecursiveChunker",
     "SemanticChunker",
     "MarkdownChunker",
     "CodeChunker",
-    
-    # Metadata enrichers
     "EntityEnricher",
     "KeywordEnricher",
     "SummaryEnricher",
