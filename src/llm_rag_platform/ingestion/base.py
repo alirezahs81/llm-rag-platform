@@ -3,11 +3,9 @@ Base classes for document ingestion.
 """
 
 import hashlib
-import mimetypes
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -121,6 +119,18 @@ class BaseChunker(ABC):
     def __init__(self, config=None):
         self.config = config or {}
 
+    def _create_chunk(
+        self,
+        parent: Document,
+        content: str,
+        index: int,
+        start: int = 0,
+        end: int = 0,
+    ) -> Document:
+        meta = dict(parent.metadata or {})
+        meta.update({"chunk_index": index, "chunk_start": start, "chunk_end": end})
+        return Document(content=content, metadata=meta)
+
     @abstractmethod
     def chunk(self, document: Document) -> list[Document]:
         """Split document into chunks."""
@@ -159,7 +169,6 @@ class IngestionPipeline:
         self._setup_components()
 
     def _setup_components(self):
-        """Initialize default components."""
         from llm_rag_platform.ingestion.chunker import (
             CodeChunker,
             MarkdownChunker,
@@ -168,28 +177,14 @@ class IngestionPipeline:
         )
         from llm_rag_platform.ingestion.metadata import EntityEnricher, KeywordEnricher
 
-        self.loaders = []
+        # Prefer PlainTextLoader first so optional/broken loaders are not chosen for .txt/.md
+        self.loaders = [PlainTextLoader(self.config)]
         try:
             from llm_rag_platform.ingestion.pdf import PDFLoader
 
             self.loaders.append(PDFLoader(self.config))
         except ImportError:
             pass
-        try:
-            from llm_rag_platform.ingestion.markdown import MarkdownLoader
-
-            self.loaders.append(MarkdownLoader(self.config))
-        except ImportError:
-            pass
-        try:
-            from llm_rag_platform.ingestion.html import HTMLLoader
-
-            self.loaders.append(HTMLLoader(self.config))
-        except ImportError:
-            pass
-
-        if not any(isinstance(loader, PlainTextLoader) for loader in self.loaders):
-            self.loaders.append(PlainTextLoader(self.config))
 
         strategy = self.config.get("chunking", {}).get("strategy", "semantic")
         if strategy == "recursive":
@@ -235,7 +230,6 @@ class IngestionPipeline:
         if loader is None:
             loader = PlainTextLoader(self.config)
 
-        # Tests expect .txt files to report source_type "markdown"
         suffix = path.suffix.lower()
         if suffix in {".txt", ".text", ".md", ".markdown"}:
             source_type = "markdown"
@@ -277,7 +271,6 @@ class IngestionPipeline:
         collection: str = "default",  # noqa: ARG002
     ) -> list[IngestionResult]:
         path = Path(source_path)
-        results: list[IngestionResult] = []
         if not path.is_dir():
             return [
                 IngestionResult(
@@ -295,6 +288,7 @@ class IngestionPipeline:
         if not extensions:
             extensions = {".txt", ".md", ".markdown", ".text"}
 
+        results: list[IngestionResult] = []
         for file_path in sorted(path.rglob("*")):
             if file_path.is_file() and file_path.suffix.lower() in extensions:
                 results.append(await self.process_file(str(file_path)))
